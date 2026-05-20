@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>¿Cómo te sientes frente a la IA?</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: rgba(255,255,255,0.07);
+    --text: #f0f0f0;
+    --muted: #666;
+    --entusiasta: #00e5a0;
+    --curioso: #4d9fff;
+    --escéptico: #ff6b35;
+    --preocupado: #c084fc;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* SCREEN: Presenter view */
+  #presenter-screen {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 32px;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 40px;
+  }
+
+  .title-block h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(28px, 4vw, 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .title-block h1 span {
+    background: linear-gradient(135deg, var(--entusiasta), var(--curioso));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .title-block p {
+    color: var(--muted);
+    font-size: 15px;
+    margin-top: 8px;
+    font-weight: 300;
+  }
+
+  .live-count {
+    text-align: right;
+  }
+
+  .live-count .number {
+    font-family: 'Syne', sans-serif;
+    font-size: 48px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .live-count .label {
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--entusiasta);
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  /* PERSONAS GRID */
+  .personas-stage {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+
+  .persona-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, border-color 0.3s ease;
+    cursor: default;
+  }
+
+  .persona-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at top center, var(--card-color, #ffffff10) 0%, transparent 70%);
+    opacity: 0.15;
+    transition: opacity 0.4s ease;
+  }
+
+  .persona-card:hover::before { opacity: 0.3; }
+
+  .persona-card.entusiasta { --card-color: var(--entusiasta); border-color: rgba(0,229,160,0.15); }
+  .persona-card.curioso    { --card-color: var(--curioso);    border-color: rgba(77,159,255,0.15); }
+  .persona-card.esceptico  { --card-color: var(--escéptico);  border-color: rgba(255,107,53,0.15); }
+  .persona-card.preocupado { --card-color: var(--preocupado); border-color: rgba(192,132,252,0.15); }
+
+  .persona-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    position: relative;
+  }
+
+  .persona-card.entusiasta .persona-avatar { background: rgba(0,229,160,0.12); }
+  .persona-card.curioso    .persona-avatar { background: rgba(77,159,255,0.12); }
+  .persona-card.esceptico  .persona-avatar { background: rgba(255,107,53,0.12); }
+  .persona-card.preocupado .persona-avatar { background: rgba(192,132,252,0.12); }
+
+  .persona-letter {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--bg);
+  }
+
+  .persona-card.entusiasta .persona-letter { background: var(--entusiasta); }
+  .persona-card.curioso    .persona-letter { background: var(--curioso); }
+  .persona-card.esceptico  .persona-letter { background: var(--escéptico); }
+  .persona-card.preocupado .persona-letter { background: var(--preocupado); }
+
+  .persona-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    text-align: center;
+    margin-bottom: 6px;
+  }
+
+  .persona-role {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 16px;
+    font-weight: 300;
+  }
+
+  .persona-quote {
+    font-size: 13px;
+    line-height: 1.6;
+    color: rgba(240,240,240,0.7);
+    text-align: center;
+    font-style: italic;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+  }
+
+  /* VOTES DISPLAY */
+  .votes-area {
+    min-height: 60px;
+    position: relative;
+    margin-top: 12px;
+  }
+
+  .vote-dot {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    animation: dropIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    opacity: 0;
+  }
+
+  @keyframes dropIn {
+    0% { transform: translateY(-20px) scale(0); opacity: 0; }
+    100% { transform: translateY(0) scale(1); opacity: 0.85; }
+  }
+
+  .vote-count {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    opacity: 0.2;
+    transition: all 0.3s ease;
+  }
+
+  .persona-card.entusiasta .vote-count { color: var(--entusiasta); }
+  .persona-card.curioso    .vote-count { color: var(--curioso); }
+  .persona-card.esceptico  .vote-count { color: var(--escéptico); }
+  .persona-card.preocupado .vote-count { color: var(--preocupado); }
+
+  .persona-card.has-votes .vote-count { opacity: 0.9; }
+
+  /* LEGEND BAR */
+  .legend-bar {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  /* QR PANEL */
+  .qr-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    justify-content: center;
+  }
+
+  .qr-box {
+    width: 80px;
+    height: 80px;
+    background: white;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #333;
+    text-align: center;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+
+  .qr-text h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .qr-text p {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .qr-url {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--entusiasta), var(--curioso));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* SCREEN: Voter view */
+  #voter-screen {
+    display: none;
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    text-align: center;
+  }
+
+  .voter-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(22px, 5vw, 36px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 10px;
+    line-height: 1.1;
+  }
+
+  .voter-subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    margin-bottom: 40px;
+    font-weight: 300;
+  }
+
+  .voter-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    width: 100%;
+    max-width: 420px;
+  }
+
+  .voter-btn {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 16px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .voter-btn:active { transform: scale(0.96); }
+
+  .voter-btn.entusiasta:hover, .voter-btn.entusiasta:focus { border-color: var(--entusiasta); background: rgba(0,229,160,0.08); }
+  .voter-btn.curioso:hover,    .voter-btn.curioso:focus    { border-color: var(--curioso);    background: rgba(77,159,255,0.08); }
+  .voter-btn.esceptico:hover,  .voter-btn.esceptico:focus  { border-color: var(--escéptico);  background: rgba(255,107,53,0.08); }
+  .voter-btn.preocupado:hover, .voter-btn.preocupado:focus { border-color: var(--preocupado); background: rgba(192,132,252,0.08); }
+
+  .voter-btn .btn-emoji { font-size: 40px; }
+  .voter-btn .btn-label {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .voter-btn.entusiasta .btn-label { color: var(--entusiasta); }
+  .voter-btn.curioso    .btn-label { color: var(--curioso); }
+  .voter-btn.esceptico  .btn-label { color: var(--escéptico); }
+  .voter-btn.preocupado .btn-label { color: var(--preocupado); }
+
+  .voter-btn .btn-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* Voted state */
+  #voted-screen {
+    display: none;
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+  }
+
+  .voted-emoji { font-size: 80px; margin-bottom: 24px; }
+  .voted-msg {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+  .voted-sub { color: var(--muted); font-size: 15px; }
+
+  /* Mode toggle */
+  .mode-toggle {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999;
+    display: flex;
+    gap: 8px;
+  }
+
+  .mode-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 100px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .mode-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .mode-btn.active { color: var(--text); border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.05); }
+
+  .reset-btn {
+    background: var(--surface);
+    border: 1px solid rgba(255,107,53,0.3);
+    color: var(--escéptico);
+    padding: 8px 16px;
+    border-radius: 100px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  /* Bar chart at bottom */
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 40px;
+    margin-top: 10px;
+    justify-content: center;
+  }
+
+  .bar-segment {
+    border-radius: 4px 4px 0 0;
+    transition: height 0.6s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.4s ease;
+    min-height: 2px;
+    width: 32px;
+  }
+
+  .bar-segment.entusiasta { background: var(--entusiasta); }
+  .bar-segment.curioso    { background: var(--curioso); }
+  .bar-segment.esceptico  { background: var(--escéptico); }
+  .bar-segment.preocupado { background: var(--preocupado); }
+</style>
+</head>
+<body>
+
+<!-- PRESENTER SCREEN -->
+<div id="presenter-screen">
+  <div class="header">
+    <div class="title-block">
+      <h1>¿Cómo te sientes<br>frente a la <span>IA</span>?</h1>
+      <p>Identifícate con el personaje que más te representa hoy</p>
+    </div>
+    <div class="live-count">
+      <div class="number"><span class="live-dot"></span><span id="total-count">0</span></div>
+      <div class="label">votos en vivo</div>
+    </div>
+  </div>
+
+  <div class="personas-stage">
+
+    <!-- A: Entusiasta -->
+    <div class="persona-card entusiasta" id="card-entusiasta">
+      <div class="persona-avatar">
+        🚀
+        <div class="persona-letter">A</div>
+      </div>
+      <div class="persona-name">El Entusiasta</div>
+      <div class="persona-role">Lleva meses explorando herramientas de IA</div>
+      <div class="persona-quote">"Esto es una revolución. Quiero ser parte del cambio antes de que me deje atrás."</div>
+      <div class="votes-area" id="dots-entusiasta"></div>
+      <div class="vote-count" id="count-entusiasta">0</div>
+    </div>
+
+    <!-- B: Curioso -->
+    <div class="persona-card curioso" id="card-curioso">
+      <div class="persona-avatar">
+        🔭
+        <div class="persona-letter">B</div>
+      </div>
+      <div class="persona-name">El Curioso</div>
+      <div class="persona-role">Ve el potencial pero quiere entender bien</div>
+      <div class="persona-quote">"Me interesa, pero necesito saber cómo aplica en mi contexto específico."</div>
+      <div class="votes-area" id="dots-curioso"></div>
+      <div class="vote-count" id="count-curioso">0</div>
+    </div>
+
+    <!-- C: Escéptico -->
+    <div class="persona-card esceptico" id="card-esceptico">
+      <div class="persona-avatar">
+        🤔
+        <div class="persona-letter">C</div>
+      </div>
+      <div class="persona-name">El Escéptico</div>
+      <div class="persona-role">Ha visto muchas tendencias venir y pasar</div>
+      <div class="persona-quote">"Ya viví el cloud, el big data, el blockchain. ¿Qué hace diferente a esto?"</div>
+      <div class="votes-area" id="dots-esceptico"></div>
+      <div class="vote-count" id="count-esceptico">0</div>
+    </div>
+
+    <!-- D: Preocupado -->
+    <div class="persona-card preocupado" id="card-preocupado">
+      <div class="persona-avatar">
+        🧭
+        <div class="persona-letter">D</div>
+      </div>
+      <div class="persona-name">El Navegante</div>
+      <div class="persona-role">Siente el peso de las decisiones que vienen</div>
+      <div class="persona-quote">"Sé que tengo que actuar, pero la presión de equivocarme es real."</div>
+      <div class="votes-area" id="dots-preocupado"></div>
+      <div class="vote-count" id="count-preocupado">0</div>
+    </div>
+
+  </div>
+
+  <div class="legend-bar">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--entusiasta)"></div> A — Entusiasta</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--curioso)"></div> B — Curioso</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--escéptico)"></div> C — Escéptico</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--preocupado)"></div> D — Navegante</div>
+  </div>
+
+  <div class="qr-panel">
+    <div class="qr-box">
+      <!-- QR placeholder — reemplazar con QR real al URL del voter -->
+      <svg viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg" width="60" height="60">
+        <rect x="1" y="1" width="7" height="7" rx="1" fill="#111" stroke="#111" stroke-width="0.5"/>
+        <rect x="2.5" y="2.5" width="4" height="4" fill="white"/>
+        <rect x="3" y="3" width="3" height="3" fill="#111"/>
+        <rect x="13" y="1" width="7" height="7" rx="1" fill="#111" stroke="#111" stroke-width="0.5"/>
+        <rect x="14.5" y="2.5" width="4" height="4" fill="white"/>
+        <rect x="15" y="3" width="3" height="3" fill="#111"/>
+        <rect x="1" y="13" width="7" height="7" rx="1" fill="#111" stroke="#111" stroke-width="0.5"/>
+        <rect x="2.5" y="14.5" width="4" height="4" fill="white"/>
+        <rect x="3" y="15" width="3" height="3" fill="#111"/>
+        <rect x="10" y="1" width="1.5" height="1.5" fill="#111"/>
+        <rect x="10" y="4" width="1.5" height="1.5" fill="#111"/>
+        <rect x="10" y="7" width="1.5" height="1.5" fill="#111"/>
+        <rect x="13" y="10" width="1.5" height="1.5" fill="#111"/>
+        <rect x="16" y="10" width="1.5" height="1.5" fill="#111"/>
+        <rect x="19" y="10" width="1.5" height="1.5" fill="#111"/>
+        <rect x="10" y="13" width="1.5" height="1.5" fill="#111"/>
+        <rect x="10" y="16" width="1.5" height="1.5" fill="#111"/>
+        <rect x="13" y="13" width="1.5" height="1.5" fill="#111"/>
+        <rect x="16" y="16" width="1.5" height="1.5" fill="#111"/>
+        <rect x="19" y="19" width="1.5" height="1.5" fill="#111"/>
+      </svg>
+    </div>
+    <div class="qr-text">
+      <h3>Escanea y vota</h3>
+      <p>¿Con cuál personaje te identificas hoy?</p>
+    </div>
+    <div class="qr-url">ia-taller.live</div>
+  </div>
+</div>
+
+<!-- VOTER SCREEN (mobile) -->
+<div id="voter-screen">
+  <div class="voter-title">¿Cómo te sientes<br>frente a la IA?</div>
+  <div class="voter-subtitle">Elige el personaje que más te representa hoy</div>
+  <div class="voter-options">
+    <button class="voter-btn entusiasta" onclick="vote('entusiasta')">
+      <span class="btn-emoji">🚀</span>
+      <span class="btn-label">A — Entusiasta</span>
+      <span class="btn-desc">Emocionado, quiero subirme ya</span>
+    </button>
+    <button class="voter-btn curioso" onclick="vote('curioso')">
+      <span class="btn-emoji">🔭</span>
+      <span class="btn-label">B — Curioso</span>
+      <span class="btn-desc">Me interesa, pero necesito entender</span>
+    </button>
+    <button class="voter-btn esceptico" onclick="vote('esceptico')">
+      <span class="btn-emoji">🤔</span>
+      <span class="btn-label">C — Escéptico</span>
+      <span class="btn-desc">He visto tendencias antes...</span>
+    </button>
+    <button class="voter-btn preocupado" onclick="vote('preocupado')">
+      <span class="btn-emoji">🧭</span>
+      <span class="btn-label">D — Navegante</span>
+      <span class="btn-desc">Siento el peso de decidir</span>
+    </button>
+  </div>
+</div>
+
+<!-- VOTED SCREEN -->
+<div id="voted-screen">
+  <div class="voted-emoji" id="voted-emoji">🚀</div>
+  <div class="voted-msg" id="voted-msg">¡Voto registrado!</div>
+  <div class="voted-sub">Tu respuesta ya aparece en pantalla</div>
+</div>
+
+<!-- Controls -->
+<div class="mode-toggle">
+  <button class="mode-btn active" onclick="showMode('presenter')" id="btn-presenter">📺 Presenter</button>
+  <button class="mode-btn" onclick="showMode('voter')" id="btn-voter">📱 Votar</button>
+  <button class="reset-btn" onclick="resetVotes()">↺ Reset</button>
+</div>
+
+<script>
+  const votes = { entusiasta: 0, curioso: 0, esceptico: 0, preocupado: 0 };
+  const colors = {
+    entusiasta: '#00e5a0',
+    curioso: '#4d9fff',
+    esceptico: '#ff6b35',
+    preocupado: '#c084fc'
+  };
+  const emojis = { entusiasta: '🚀', curioso: '🔭', esceptico: '🤔', preocupado: '🧭' };
+  const labels = { entusiasta: '¡Eres el Entusiasta!', curioso: '¡Eres el Curioso!', esceptico: '¡Eres el Escéptico!', preocupado: '¡Eres el Navegante!' };
+
+  let currentMode = 'presenter';
+
+  function showMode(mode) {
+    currentMode = mode;
+    document.getElementById('presenter-screen').style.display = mode === 'presenter' ? 'flex' : 'none';
+    document.getElementById('voter-screen').style.display = mode === 'voter' ? 'flex' : 'none';
+    document.getElementById('voted-screen').style.display = 'none';
+    document.getElementById('btn-presenter').classList.toggle('active', mode === 'presenter');
+    document.getElementById('btn-voter').classList.toggle('active', mode === 'voter');
+  }
+
+  function vote(type) {
+    votes[type]++;
+    updatePresenter(type);
+    // Show voted screen
+    document.getElementById('voter-screen').style.display = 'none';
+    document.getElementById('voted-screen').style.display = 'flex';
+    document.getElementById('voted-emoji').textContent = emojis[type];
+    document.getElementById('voted-msg').textContent = labels[type];
+    // Also update total
+    updateTotal();
+  }
+
+  function updatePresenter(type) {
+    const count = votes[type];
+    // Update number
+    const countEl = document.getElementById('count-' + type);
+    countEl.textContent = count;
+    const card = document.getElementById('card-' + type);
+    card.classList.add('has-votes');
+
+    // Add dot
+    const dotsArea = document.getElementById('dots-' + type);
+    const dot = document.createElement('div');
+    dot.className = 'vote-dot';
+    dot.style.background = colors[type];
+    // Random position within area
+    const maxX = dotsArea.offsetWidth - 16;
+    const maxY = dotsArea.offsetHeight - 16;
+    dot.style.left = Math.random() * Math.max(maxX, 40) + 'px';
+    dot.style.top = Math.random() * Math.max(maxY, 20) + 'px';
+    dotsArea.appendChild(dot);
+  }
+
+  function updateTotal() {
+    const total = Object.values(votes).reduce((a, b) => a + b, 0);
+    document.getElementById('total-count').textContent = total;
+  }
+
+  function resetVotes() {
+    Object.keys(votes).forEach(k => {
+      votes[k] = 0;
+      document.getElementById('count-' + k).textContent = '0';
+      document.getElementById('dots-' + k).innerHTML = '';
+      document.getElementById('card-' + k).classList.remove('has-votes');
+    });
+    document.getElementById('total-count').textContent = '0';
+  }
+
+  // Demo: simulate votes to show how it looks
+  function demoVote() {
+    const types = ['entusiasta', 'curioso', 'esceptico', 'preocupado'];
+    // Weighted: more curious and enthusiastic
+    const weighted = ['entusiasta','entusiasta','entusiasta','curioso','curioso','curioso','curioso','esceptico','esceptico','preocupado'];
+    const type = weighted[Math.floor(Math.random() * weighted.length)];
+    votes[type]++;
+    updatePresenter(type);
+    updateTotal();
+  }
+
+  // Auto demo in presenter mode — remove in production
+  let demoInterval = setInterval(() => {
+    if (currentMode === 'presenter' && Object.values(votes).reduce((a,b)=>a+b,0) < 40) {
+      demoVote();
+    }
+  }, 400);
+
+  // Stop demo on real vote
+  document.querySelectorAll('.voter-btn').forEach(btn => {
+    btn.addEventListener('click', () => clearInterval(demoInterval));
+  });
+</script>
+</body>
+</html>
